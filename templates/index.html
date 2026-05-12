@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Sistema de Registro y Análisis de Ventas</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Syne:wght@400;600;700;800&display=swap" rel="stylesheet"/>
+  <link rel="stylesheet" href="/static/css/style.css"/>
+</head>
+<body>
+
+  <!-- ░░ SIDEBAR ░░ -->
+  <aside class="sidebar">
+    <div class="brand">
+      <span class="brand-icon">◈</span>
+      <span class="brand-text">VentasSys</span>
+    </div>
+    <nav class="nav">
+      <a class="nav-item active" data-section="dashboard" onclick="showSection('dashboard')">
+        <span class="nav-icon">▦</span> Dashboard
+      </a>
+      <a class="nav-item" data-section="ventas" onclick="showSection('ventas')">
+        <span class="nav-icon">⬡</span> Ventas
+      </a>
+      <a class="nav-item" data-section="productos" onclick="showSection('productos')">
+        <span class="nav-icon">◉</span> Productos
+      </a>
+      <a class="nav-item" data-section="registrar" onclick="showSection('registrar')">
+        <span class="nav-icon">⊕</span> Registrar Venta
+      </a>
+      <a class="nav-item" data-section="estructuras" onclick="showSection('estructuras')">
+        <span class="nav-icon">◫</span> Estructuras
+      </a>
+    </nav>
+    <div class="sidebar-footer">
+      <div class="status-dot"></div>
+      <span id="db-status">Conectando…</span>
+    </div>
+  </aside>
+
+  <!-- ░░ MAIN ░░ -->
+  <main class="main">
+
+    <!-- ── HEADER ── -->
+    <header class="top-bar">
+      <div class="page-title" id="page-title">Dashboard</div>
+      <div class="top-actions">
+        <button class="btn-refresh" onclick="refreshCurrent()">↺ Actualizar</button>
+        <div class="date-badge" id="date-badge"></div>
+      </div>
+    </header>
+
+    <!-- ── DASHBOARD ── -->
+    <section id="section-dashboard" class="section active">
+      <div class="kpi-grid">
+        <div class="kpi-card accent">
+          <div class="kpi-label">Ingresos Hoy</div>
+          <div class="kpi-value" id="kpi-ingresos-hoy">—</div>
+          <div class="kpi-sub" id="kpi-ventas-hoy">— transacciones</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Ingresos Ayer</div>
+          <div class="kpi-value" id="kpi-ingresos-ayer">—</div>
+          <div class="kpi-sub" id="kpi-ventas-ayer">— transacciones</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Ingresos del Mes</div>
+          <div class="kpi-value" id="kpi-ingresos-mes">—</div>
+          <div class="kpi-sub" id="kpi-ventas-mes">— transacciones</div>
+        </div>
+        <div class="kpi-card dim">
+          <div class="kpi-label">Productos Activos</div>
+          <div class="kpi-value" id="kpi-productos">—</div>
+          <div class="kpi-sub">En catálogo</div>
+        </div>
+      </div>
+
+      <div class="charts-row">
+        <div class="chart-card wide">
+          <div class="chart-header">
+            <span>Ingresos Diarios — últimos 30 días</span>
+          </div>
+          <div class="chart-wrap">
+            <canvas id="chart-diario"></canvas>
+          </div>
+        </div>
+        <div class="chart-card">
+          <div class="chart-header"><span>Por Categoría</span></div>
+          <div class="chart-wrap">
+            <canvas id="chart-categoria"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <div class="section-title">Top Productos (30 días)</div>
+      <div id="top-productos-list" class="top-list"></div>
+    </section>
+
+    <!-- ── VENTAS ── -->
+    <section id="section-ventas" class="section">
+      <div class="filter-bar">
+        <div class="filter-group">
+          <label>Desde</label>
+          <input type="date" id="v-fecha-inicio" class="input-field"/>
+        </div>
+        <div class="filter-group">
+          <label>Hasta</label>
+          <input type="date" id="v-fecha-fin" class="input-field"/>
+        </div>
+        <div class="filter-group">
+          <label>Límite</label>
+          <select id="v-limite" class="input-field">
+            <option value="20">20</option>
+            <option value="50" selected>50</option>
+            <option value="100">100</option>
+          </select>
+        </div>
+        <button class="btn-primary" onclick="loadVentas()">Buscar</button>
+      </div>
+
+      <div class="pila-indicator">
+        <span class="pila-badge">PILA LIFO</span>
+        <span id="pila-info">— ventas en memoria</span>
+        <button class="btn-sm" onclick="loadVentasRecientes()">Ver Pila</button>
+      </div>
+
+      <div class="table-wrap">
+        <table class="data-table" id="tabla-ventas">
+          <thead>
+            <tr>
+              <th>#</th><th>Código</th><th>Producto</th><th>Categoría</th>
+              <th>Cant.</th><th>Precio Unit.</th><th>Total</th>
+              <th>Vendedor</th><th>Fecha</th>
+            </tr>
+          </thead>
+          <tbody id="ventas-tbody"></tbody>
+        </table>
+      </div>
+      <div id="ventas-empty" class="empty-msg" style="display:none">Sin resultados</div>
+    </section>
+
+    <!-- ── PRODUCTOS ── -->
+    <section id="section-productos" class="section">
+      <div class="filter-bar">
+        <div class="filter-group" style="flex:1">
+          <label>Buscar por código (Tabla Hash O(1))</label>
+          <input type="text" id="p-codigo" class="input-field" placeholder="Ej: ELEC-001"/>
+        </div>
+        <button class="btn-primary" onclick="buscarProducto()">Buscar</button>
+        <button class="btn-outline" onclick="loadProductos()">Ver Todos</button>
+      </div>
+
+      <div class="hash-indicator">
+        <span class="hash-badge">HASH TABLE</span>
+        <span id="hash-info">— productos en caché</span>
+      </div>
+
+      <div id="producto-detalle" class="producto-detalle" style="display:none"></div>
+
+      <div class="table-wrap">
+        <table class="data-table" id="tabla-productos">
+          <thead>
+            <tr>
+              <th>Código</th><th>Nombre</th><th>Categoría</th>
+              <th>Precio</th><th>Stock</th><th>Fuente</th>
+            </tr>
+          </thead>
+          <tbody id="productos-tbody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- ── REGISTRAR VENTA ── -->
+    <section id="section-registrar" class="section">
+      <div class="form-card">
+        <div class="form-title">Nueva Venta</div>
+        <div class="form-grid">
+          <div class="form-group">
+            <label>Código de Producto *</label>
+            <div class="input-with-btn">
+              <input type="text" id="f-codigo" class="input-field" placeholder="Ej: ELEC-001" oninput="this.value=this.value.toUpperCase()"/>
+              <button class="btn-sm" onclick="verificarProducto()">Verificar</button>
+            </div>
+            <div id="f-producto-info" class="product-info-box" style="display:none"></div>
+          </div>
+          <div class="form-group">
+            <label>Cantidad *</label>
+            <input type="number" id="f-cantidad" class="input-field" min="1" value="1" oninput="calcTotal()"/>
+          </div>
+          <div class="form-group">
+            <label>Vendedor *</label>
+            <input type="text" id="f-vendedor" class="input-field" placeholder="Nombre del vendedor"/>
+          </div>
+          <div class="form-group">
+            <label>Total Estimado</label>
+            <div class="total-display" id="f-total">Q 0.00</div>
+          </div>
+        </div>
+        <button class="btn-primary full" onclick="registrarVenta()">⊕ Registrar Venta</button>
+        <div id="form-msg" class="form-msg" style="display:none"></div>
+      </div>
+    </section>
+
+    <!-- ── ESTRUCTURAS ── -->
+    <section id="section-estructuras" class="section">
+      <div class="struct-grid">
+        <div class="struct-card">
+          <div class="struct-header">
+            <span class="struct-icon">▲</span>
+            <div>
+              <div class="struct-title">Pila (Stack)</div>
+              <div class="struct-sub">Ventas Recientes — LIFO</div>
+            </div>
+          </div>
+          <div class="struct-stats" id="pila-stats">
+            <div class="stat"><span>Tamaño</span><strong id="s-pila-tam">—</strong></div>
+            <div class="stat"><span>Capacidad</span><strong>20</strong></div>
+            <div class="stat"><span>Operación</span><strong>O(1)</strong></div>
+          </div>
+          <div class="struct-desc">
+            Almacena las últimas 20 ventas en orden LIFO. La venta más reciente
+            está en la cima. Usa <code>push()</code>, <code>pop()</code> y <code>peek()</code>.
+          </div>
+          <div class="section-title" style="margin-top:1.5rem">Cima de la Pila (peek)</div>
+          <div id="pila-peek" class="peek-box">Sin datos</div>
+          <div class="section-title" style="margin-top:1rem">Contenido Actual</div>
+          <div id="pila-contenido" class="pila-visual"></div>
+        </div>
+
+        <div class="struct-card">
+          <div class="struct-header">
+            <span class="struct-icon">⌗</span>
+            <div>
+              <div class="struct-title">Tabla Hash</div>
+              <div class="struct-sub">Productos — Encadenamiento</div>
+            </div>
+          </div>
+          <div class="struct-stats">
+            <div class="stat"><span>Entradas</span><strong id="s-hash-tam">—</strong></div>
+            <div class="stat"><span>Capacidad</span><strong>64 buckets</strong></div>
+            <div class="stat"><span>Búsqueda</span><strong>O(1)</strong></div>
+          </div>
+          <div class="struct-desc">
+            Indexa productos por código. Resolución de colisiones por encadenamiento.
+            Búsqueda en O(1) promedio con <code>buscar(código)</code>.
+          </div>
+          <div class="section-title" style="margin-top:1.5rem">Buckets Ocupados</div>
+          <div id="hash-visual" class="hash-visual"></div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ░░ TOAST ░░ -->
+  <div id="toast" class="toast"></div>
+
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <script src="/static/js/app.js"></script>
+</body>
+</html>
